@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Sight Word 星際捕手</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600&family=Noto+Sans+TC:wght@400;700&display=swap');
+
+        /* Mobile Optimization */
+        body {
+            font-family: 'Fredoka', 'Noto Sans TC', sans-serif;
+            background-color: #0f172a;
+            color: white;
+            overflow: hidden;
+            touch-action: none;
+            -webkit-user-select: none;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            position: fixed;
+            width: 100%;
+            height: 100%;
+        }
+
+        .star-bg {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(ellipse at bottom, #1B2735 0%, #090A0F 100%);
+            z-index: -1;
+        }
+
+        .star {
+            position: absolute;
+            background: white;
+            border-radius: 50%;
+            animation: twinkle var(--duration) infinite ease-in-out;
+        }
+
+        @keyframes twinkle {
+            0%, 100% { opacity: 0.2; transform: scale(0.8); }
+            50% { opacity: 1; transform: scale(1.2); }
+        }
+
+        /* Meteor Styles */
+        .meteor {
+            position: absolute;
+            width: 90px;
+            height: 90px;
+            background: radial-gradient(circle at 30% 30%, #4facfe, #00f2fe);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 1.3rem;
+            color: #000;
+            box-shadow: 0 0 15px #00f2fe, inset -5px -5px 10px rgba(0,0,0,0.2);
+            cursor: pointer;
+            z-index: 30;
+            border: 3px solid white;
+            will-change: transform, top;
+            pointer-events: auto !important;
+            touch-action: none;
+        }
+        
+        .meteor:active {
+            transform: scale(0.9);
+            filter: brightness(1.2);
+        }
+
+        .meteor.wrong {
+            background: radial-gradient(circle at 30% 30%, #ff6b6b, #ee5253);
+            box-shadow: 0 0 15px #ff6b6b;
+            animation: shake 0.4s;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-6px); }
+            75% { transform: translateX(6px); }
+        }
+
+        /* Particle Explosion */
+        .particle {
+            position: absolute;
+            width: 8px;
+            height: 8px;
+            background: gold;
+            border-radius: 50%;
+            pointer-events: none;
+            animation: explode 0.6s forwards;
+            z-index: 35;
+        }
+
+        @keyframes explode {
+            0% { transform: translate(0, 0) scale(1); opacity: 1; }
+            100% { transform: translate(var(--tx), var(--ty)) scale(0); opacity: 0; }
+        }
+
+        /* Floating Score Text */
+        .floating-score {
+            position: absolute;
+            color: #fbbf24;
+            font-weight: 800;
+            font-size: 2rem;
+            pointer-events: none;
+            z-index: 40;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+            animation: floatUp 0.8s ease-out forwards;
+        }
+
+        @keyframes floatUp {
+            0% { transform: translate(-50%, -50%) scale(0.5); opacity: 0; }
+            20% { transform: translate(-50%, -120%) scale(1.2); opacity: 1; }
+            100% { transform: translate(-50%, -200%) scale(1); opacity: 0; }
+        }
+
+        #game-ui {
+            pointer-events: none; 
+        }
+        
+        #game-ui > * {
+            pointer-events: auto;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Background -->
+    <div id="stars-container" class="star-bg"></div>
+
+    <!-- Start Screen -->
+    <div id="start-screen" class="absolute inset-0 flex flex-col items-center justify-center z-50 bg-slate-900/90 backdrop-blur-sm p-4 text-center">
+        <h1 class="text-4xl md:text-6xl font-bold mb-2 text-transparent bg-clip-text bg-gradient-to-r from-yellow-300 to-orange-400">
+            Sight Word<br>星際捕手
+        </h1>
+        <p class="text-gray-300 mb-6 text-lg">全英文挑戰版</p>
+        
+        <div class="space-y-4 w-full max-w-sm">
+            <button onclick="initGame(1)" class="w-full bg-gradient-to-r from-blue-500 to-cyan-500 active:from-blue-600 active:to-cyan-600 text-white font-bold py-4 px-6 rounded-2xl shadow-lg transform transition active:scale-95 border-b-4 border-blue-700 text-xl">
+                🚀 Level 1 (1-100)
+            </button>
+            <button onclick="initGame(2)" class="w-full bg-gradient-to-r from-purple-500 to-pink-500 active:from-purple-600 active:to-pink-600 text-white font-bold py-4 px-6 rounded-2xl shadow-lg transform transition active:scale-95 border-b-4 border-purple-700 text-xl">
+                🛸 Level 2 (101-200)
+            </button>
+            <button onclick="initGame(3)" class="w-full bg-gradient-to-r from-orange-500 to-red-500 active:from-orange-600 active:to-red-600 text-white font-bold py-4 px-6 rounded-2xl shadow-lg transform transition active:scale-95 border-b-4 border-orange-700 text-xl">
+                🌠 Level 3 (201-300)
+            </button>
+        </div>
+        
+        <div class="mt-8 text-sm text-gray-400">
+            <p>💡 玩法：讀英文提示，找出正確單字</p>
+            <p>💡 卡關時可以按「中文提示」偷看喔！</p>
+        </div>
+    </div>
+
+    <!-- Game Over Screen -->
+    <div id="game-over-screen" class="hidden absolute inset-0 flex flex-col items-center justify-center z-50 bg-slate-900/95 backdrop-blur-md p-4 text-center">
+        <h2 class="text-5xl font-bold mb-4 text-white">任務結束</h2>
+        <div class="text-6xl font-bold text-yellow-400 mb-2" id="final-score">0</div>
+        <p class="text-xl text-gray-300 mb-8">分</p>
+        <p id="feedback-text" class="text-lg mb-8 text-cyan-300">做得好！</p>
+        <button onclick="location.reload()" class="bg-green-500 active:bg-green-600 text-white font-bold py-4 px-10 rounded-full text-xl shadow-lg transform transition active:scale-95">
+            再玩一次
+        </button>
+    </div>
+
+    <!-- Game UI -->
+    <div id="game-ui" class="hidden absolute inset-0 flex flex-col justify-between p-4 z-40">
+        <!-- Top Bar -->
+        <div class="flex justify-between items-center bg-slate-800/80 rounded-xl p-2 px-4 backdrop-blur-sm border border-slate-600">
+            <!-- Left: Stats -->
+            <div class="flex space-x-4">
+                <div class="flex items-center space-x-2">
+                    <span class="text-yellow-400 text-2xl">★</span>
+                    <span id="score-display" class="text-2xl font-bold font-mono">0</span>
+                </div>
+                <div class="flex items-center space-x-1">
+                    <span class="text-red-500 text-2xl">❤</span>
+                    <span id="lives-display" class="text-2xl font-bold font-mono">3</span>
+                </div>
+            </div>
+            
+            <!-- Right: Exit Button -->
+            <button onclick="quitGame()" class="bg-red-500/80 hover:bg-red-600 text-white rounded-lg px-3 py-1 text-sm font-bold border border-red-400 shadow active:transform active:scale-95">
+                ✕ 離開
+            </button>
+        </div>
+
+        <!-- Target Word Display -->
+        <div class="absolute top-24 left-1/2 transform -translate-x-1/2 w-11/12 max-w-2xl pointer-events-none">
+            <div class="bg-black/60 border-2 border-cyan-400 rounded-2xl p-6 text-center backdrop-blur-md shadow-[0_0_20px_rgba(34,211,238,0.3)] flex flex-col items-center pointer-events-auto">
+                <p class="text-gray-400 text-sm mb-1 uppercase tracking-widest font-bold text-yellow-300">Target Meaning</p>
+                <h2 id="target-text" class="text-2xl md:text-4xl font-bold text-white drop-shadow-md leading-tight mb-3 transition-opacity duration-200">Ready...</h2>
+                
+                <!-- Hint Section -->
+                <div class="h-10 flex items-center justify-center">
+                    <button id="hint-btn" onclick="showHint()" class="bg-white/10 hover:bg-white/20 border border-white/30 text-gray-200 text-sm font-bold py-2 px-4 rounded-full transition flex items-center gap-2 active:scale-95 shadow-md">
+                        <span>💡</span> 中文提示
+                    </button>
+                    <span id="hint-text" class="hidden text-cyan-300 text-2xl font-bold animate-pulse"></span>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Bottom Decoration -->
+        <div class="self-center mt-auto relative opacity-50">
+            <div class="w-16 h-8 bg-gradient-to-t from-gray-700 to-transparent rounded-t-full"></div>
+        </div>
+    </div>
+
+    <!-- Game Area -->
+    <div id="game-area" class="absolute inset-0 z-20 overflow-hidden pointer-events-none"></div>
+
+    <script>
+        // --- Word Data ---
+        const wordData = {
+            1: [ 
+                {en: "the", zh: "這個/那個", desc: "Specific item"}, 
+                {en: "of", zh: "的", desc: "Belongs to"}, 
+                {en: "and", zh: "和", desc: "Plus / Also"}, 
+                {en: "a", zh: "一個", desc: "One item"}, 
+                {en: "to", zh: "去", desc: "Towards"}, 
+                {en: "in", zh: "在裡面", desc: "Inside something"}, 
+                {en: "is", zh: "是", desc: "Be verb (He _ happy)"}, 
+                {en: "you", zh: "你", desc: "Not me, but..."}, 
+                {en: "that", zh: "那個", desc: "Pointing over there"}, 
+                {en: "it", zh: "它", desc: "A thing or animal"}, 
+                {en: "he", zh: "他", desc: "A boy or man"}, 
+                {en: "was", zh: "是(過去)", desc: "Is (in the past)"}, 
+                {en: "for", zh: "為了", desc: "To give to someone"}, 
+                {en: "on", zh: "在上面", desc: "On top of"}, 
+                {en: "are", zh: "是", desc: "You _ my friend"}, 
+                {en: "as", zh: "如同", desc: "Like or While"}, 
+                {en: "with", zh: "和...一起", desc: "Together"}, 
+                {en: "his", zh: "他的", desc: "Belongs to him"}, 
+                {en: "they", zh: "他們", desc: "Many people"}, 
+                {en: "I", zh: "我", desc: "Me, myself"},
+                {en: "at", zh: "在...點", desc: "Specific place/time"}, 
+                {en: "be", zh: "成為", desc: "To exist"}, 
+                {en: "this", zh: "這個", desc: "Pointing here"}, 
+                {en: "have", zh: "有", desc: "To possess"},
+                {en: "from", zh: "來自", desc: "Starting point"}, 
+                {en: "or", zh: "或者", desc: "This _ that?"}, 
+                {en: "one", zh: "一", desc: "Number 1"}, 
+                {en: "had", zh: "有(過去)", desc: "Have (in the past)"},
+                {en: "by", zh: "藉由", desc: "Near or via"}, 
+                {en: "word", zh: "字", desc: "Letters make a..."}, 
+                {en: "but", zh: "但是", desc: "However"}, 
+                {en: "not", zh: "不", desc: "No / Negative"},
+                {en: "what", zh: "什麼", desc: "Question: _ is that?"}, 
+                {en: "all", zh: "全部", desc: "Everything"}, 
+                {en: "were", zh: "是(過去)", desc: "Are (in the past)"}, 
+                {en: "we", zh: "我們", desc: "You and I"},
+                {en: "when", zh: "何時", desc: "What time?"}, 
+                {en: "your", zh: "你的", desc: "Belongs to you"}, 
+                {en: "can", zh: "會/能", desc: "Able to"}, 
+                {en: "said", zh: "說(過去)", desc: "Spoke (past)"},
+                {en: "there", zh: "那裡", desc: "Not here"}, 
+                {en: "use", zh: "使用", desc: "To do with tool"}, 
+                {en: "an", zh: "一個", desc: "One (before vowel)"}, 
+                {en: "each", zh: "每一個", desc: "Every single one"},
+                {en: "which", zh: "哪一個", desc: "Choice: _ one?"}, 
+                {en: "she", zh: "她", desc: "A girl or woman"}, 
+                {en: "do", zh: "做", desc: "Action verb"}, 
+                {en: "how", zh: "如何", desc: "In what way?"},
+                {en: "their", zh: "他們的", desc: "Belongs to them"}, 
+                {en: "if", zh: "如果", desc: "Condition / In case"}
+            ],
+            2: [ 
+                {en: "over", zh: "在之上", desc: "Above"}, 
+                {en: "new", zh: "新的", desc: "Not old"}, 
+                {en: "sound", zh: "聲音", desc: "What you hear"}, 
+                {en: "take", zh: "拿", desc: "Grab something"},
+                {en: "only", zh: "只有", desc: "Just one, no more"}, 
+                {en: "little", zh: "小的", desc: "Small"}, 
+                {en: "work", zh: "工作", desc: "Job or task"}, 
+                {en: "know", zh: "知道", desc: "To understand"},
+                {en: "place", zh: "地方", desc: "Location"}, 
+                {en: "year", zh: "年", desc: "365 days"}, 
+                {en: "live", zh: "居住", desc: "Stay in a home"}, 
+                {en: "me", zh: "我", desc: "Refers to myself"},
+                {en: "back", zh: "後面", desc: "Behind or Return"}, 
+                {en: "give", zh: "給", desc: "Hand to someone"}, 
+                {en: "most", zh: "大部分", desc: "Almost all"}, 
+                {en: "very", zh: "非常", desc: "Really / Super"},
+                {en: "after", zh: "在之後", desc: "Later than"}, 
+                {en: "thing", zh: "東西", desc: "Object"}, 
+                {en: "our", zh: "我們的", desc: "Belongs to us"}, 
+                {en: "just", zh: "只是", desc: "Only / Fair"},
+                {en: "name", zh: "名字", desc: "What you are called"}, 
+                {en: "good", zh: "好的", desc: "Not bad"}, 
+                {en: "sentence", zh: "句子", desc: "Words forming a thought"}, 
+                {en: "man", zh: "男人", desc: "Adult male"},
+                {en: "think", zh: "想", desc: "Use your brain"}, 
+                {en: "say", zh: "說", desc: "Speak words"}, 
+                {en: "great", zh: "很棒", desc: "Very good"}, 
+                {en: "where", zh: "哪裡", desc: "What place?"},
+                {en: "help", zh: "幫忙", desc: "Assist someone"}, 
+                {en: "through", zh: "穿過", desc: "Go into and out"}, 
+                {en: "much", zh: "許多", desc: "A lot of"}, 
+                {en: "before", zh: "在之前", desc: "Earlier than"},
+                {en: "line", zh: "線", desc: "Straight mark"}, 
+                {en: "right", zh: "右邊/正確", desc: "Correct or Direction"}, 
+                {en: "too", zh: "也/太", desc: "Also or Excess"}, 
+                {en: "mean", zh: "意思", desc: "Signify"},
+                {en: "old", zh: "老的", desc: "Not new"}, 
+                {en: "any", zh: "任何", desc: "Whichever one"}, 
+                {en: "same", zh: "相同", desc: "Identical"}, 
+                {en: "tell", zh: "告訴", desc: "Inform someone"},
+                {en: "boy", zh: "男孩", desc: "Young male"}, 
+                {en: "follow", zh: "跟隨", desc: "Go behind"}, 
+                {en: "came", zh: "來(過去)", desc: "Come (past)"}, 
+                {en: "want", zh: "想要", desc: "Wish for"},
+                {en: "show", zh: "展示", desc: "Let someone see"}, 
+                {en: "also", zh: "也", desc: "In addition / Too"}, 
+                {en: "around", zh: "在周圍", desc: "In a circle"}, 
+                {en: "form", zh: "形狀", desc: "Shape"},
+                {en: "three", zh: "三", desc: "Number 3"}, 
+                {en: "small", zh: "小的", desc: "Not big"}
+            ],
+            3: [ 
+                {en: "high", zh: "高的", desc: "Tall / Up far"}, 
+                {en: "every", zh: "每一個", desc: "All included"}, 
+                {en: "near", zh: "靠近", desc: "Close by"}, 
+                {en: "add", zh: "增加", desc: "Put together (+)"},
+                {en: "food", zh: "食物", desc: "What we eat"}, 
+                {en: "between", zh: "在中間", desc: "In the middle"}, 
+                {en: "own", zh: "自己的", desc: "Belongs to self"}, 
+                {en: "below", zh: "在下方", desc: "Under"},
+                {en: "country", zh: "國家", desc: "Nation / Land"}, 
+                {en: "plant", zh: "植物", desc: "Tree or flower"}, 
+                {en: "last", zh: "最後", desc: "Final one"}, 
+                {en: "school", zh: "學校", desc: "Place to learn"},
+                {en: "father", zh: "父親", desc: "Dad"}, 
+                {en: "keep", zh: "保持", desc: "Hold on to"}, 
+                {en: "tree", zh: "樹", desc: "Tall plant with wood"}, 
+                {en: "never", zh: "從不", desc: "Not ever"},
+                {en: "start", zh: "開始", desc: "Begin"}, 
+                {en: "city", zh: "城市", desc: "Big town"}, 
+                {en: "earth", zh: "地球", desc: "Our planet"}, 
+                {en: "eye", zh: "眼睛", desc: "Used to see"},
+                {en: "light", zh: "光", desc: "Not dark"}, 
+                {en: "thought", zh: "想(過去)", desc: "Think (past)"}, 
+                {en: "head", zh: "頭", desc: "Body part with brain"}, 
+                {en: "under", zh: "在下面", desc: "Below something"},
+                {en: "story", zh: "故事", desc: "Tale from book"}, 
+                {en: "saw", zh: "看見(過去)", desc: "See (past)"}, 
+                {en: "left", zh: "左邊", desc: "Not right"}, 
+                {en: "don't", zh: "不", desc: "Do not"},
+                {en: "few", zh: "很少", desc: "Not many"}, 
+                {en: "while", zh: "當...時候", desc: "During time"}, 
+                {en: "along", zh: "沿著", desc: "Beside length"}, 
+                {en: "might", zh: "可能", desc: "Maybe"},
+                {en: "close", zh: "關閉", desc: "Shut"}, 
+                {en: "something", zh: "某事", desc: "A thing"}, 
+                {en: "seem", zh: "似乎", desc: "Look like"}, 
+                {en: "next", zh: "下一個", desc: "Coming after"},
+                {en: "hard", zh: "困難/硬", desc: "Difficult or Solid"}, 
+                {en: "open", zh: "打開", desc: "Not closed"}, 
+                {en: "example", zh: "例子", desc: "Model / Sample"}, 
+                {en: "begin", zh: "開始", desc: "Start"},
+                {en: "life", zh: "生活", desc: "Living"}, 
+                {en: "always", zh: "總是", desc: "Every time"}, 
+                {en: "those", zh: "那些", desc: "Plural of that"}, 
+                {en: "both", zh: "兩者", desc: "The two of them"},
+                {en: "paper", zh: "紙", desc: "Write on it"}, 
+                {en: "together", zh: "一起", desc: "With each other"}, 
+                {en: "got", zh: "得到(過去)", desc: "Get (past)"}, 
+                {en: "group", zh: "群組", desc: "Team / Set"},
+                {en: "often", zh: "經常", desc: "Many times"}, 
+                {en: "run", zh: "跑", desc: "Move fast"}
+            ]
+        };
+
+        // --- Global Audio Context ---
+        let audioCtx;
+        
+        function initAudio() {
+            try {
+                if (!audioCtx) {
+                    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+                if (audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+            } catch (e) {
+                console.log("Audio Init failed", e);
+            }
+        }
+
+        function playSound(type) {
+            try {
+                if (!audioCtx) return;
+                
+                const oscillator = audioCtx.createOscillator();
+                const gainNode = audioCtx.createGain();
+                
+                oscillator.connect(gainNode);
+                gainNode.connect(audioCtx.destination);
+
+                const now = audioCtx.currentTime;
+
+                if (type === 'correct') {
+                    oscillator.type = 'sine';
+                    oscillator.frequency.setValueAtTime(500, now);
+                    oscillator.frequency.exponentialRampToValueAtTime(1000, now + 0.1);
+                    gainNode.gain.setValueAtTime(0.1, now);
+                    gainNode.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+                    oscillator.start(now);
+                    oscillator.stop(now + 0.3);
+                } else if (type === 'wrong') {
+                    oscillator.type = 'triangle';
+                    oscillator.frequency.setValueAtTime(150, now);
+                    oscillator.frequency.linearRampToValueAtTime(100, now + 0.2);
+                    gainNode.gain.setValueAtTime(0.1, now);
+                    gainNode.gain.linearRampToValueAtTime(0.01, now + 0.3);
+                    oscillator.start(now);
+                    oscillator.stop(now + 0.3);
+                }
+            } catch (e) {
+                console.log("Sound play failed", e);
+            }
+        }
+
+        // --- Game State ---
+        let state = {
+            score: 0,
+            lives: 3,
+            level: 1,
+            activeTarget: null,
+            activeMeteors: [],
+            isGameOver: false,
+            spawnRate: 2000,
+            fallSpeed: 2,
+            lastSpawnTime: 0,
+            animationId: null
+        };
+
+        const ui = {
+            start: document.getElementById('start-screen'),
+            game: document.getElementById('game-ui'),
+            over: document.getElementById('game-over-screen'),
+            gameArea: document.getElementById('game-area'),
+            score: document.getElementById('score-display'),
+            lives: document.getElementById('lives-display'),
+            targetText: document.getElementById('target-text'),
+            hintBtn: document.getElementById('hint-btn'), // New
+            hintText: document.getElementById('hint-text'), // New
+            finalScore: document.getElementById('final-score'),
+            feedback: document.getElementById('feedback-text')
+        };
+
+        function createStars() {
+            const container = document.getElementById('stars-container');
+            container.innerHTML = '';
+            for(let i=0; i<40; i++) {
+                const star = document.createElement('div');
+                star.className = 'star';
+                star.style.left = Math.random() * 100 + '%';
+                star.style.top = Math.random() * 100 + '%';
+                star.style.width = Math.random() * 3 + 1 + 'px';
+                star.style.height = star.style.width;
+                star.style.setProperty('--duration', Math.random() * 3 + 2 + 's');
+                container.appendChild(star);
+            }
+        }
+        createStars();
+
+        function speak(text, lang = 'zh-TW') {
+            try {
+                if ('speechSynthesis' in window) {
+                    window.speechSynthesis.cancel();
+                    const utterance = new SpeechSynthesisUtterance(text);
+                    utterance.lang = lang; 
+                    utterance.rate = 1.0;
+                    window.speechSynthesis.speak(utterance);
+                }
+            } catch (e) {
+                console.log("Speech failed", e);
+            }
+        }
+
+        // --- Game Logic ---
+
+        // New Hint Logic
+        function showHint() {
+            if (!state.activeTarget) return;
+            ui.hintBtn.classList.add('hidden');
+            ui.hintText.innerText = state.activeTarget.zh;
+            ui.hintText.classList.remove('hidden');
+        }
+
+        // Make globally available for button onclick
+        window.showHint = showHint;
+
+        function initGame(level) {
+            initAudio();
+            try {
+                if ('speechSynthesis' in window) {
+                    const empty = new SpeechSynthesisUtterance('');
+                    window.speechSynthesis.speak(empty);
+                }
+            } catch(e){}
+
+            state.level = level;
+            state.score = 0;
+            state.lives = 3;
+            state.isGameOver = false;
+            
+            clearMeteors();
+            
+            state.fallSpeed = 1.2 + (level * 0.4);
+            state.spawnRate = Math.max(1200, 2500 - (level * 300));
+            
+            ui.score.innerText = '0';
+            ui.lives.innerText = '3';
+            ui.start.classList.add('hidden');
+            ui.over.classList.add('hidden');
+            ui.game.classList.remove('hidden');
+
+            setNewTarget();
+            state.animationId = requestAnimationFrame(gameLoop);
+        }
+
+        function quitGame() {
+            state.isGameOver = true;
+            cancelAnimationFrame(state.animationId);
+            clearMeteors();
+            
+            ui.game.classList.add('hidden');
+            ui.over.classList.add('hidden');
+            ui.start.classList.remove('hidden');
+            
+            try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch(e){}
+        }
+
+        function clearMeteors() {
+            state.activeMeteors.forEach(m => m.remove());
+            state.activeMeteors = [];
+        }
+
+        function setNewTarget() {
+            const pool = wordData[state.level];
+            state.activeTarget = pool[Math.floor(Math.random() * pool.length)];
+            
+            ui.targetText.style.opacity = 0;
+            
+            // Reset Hint UI
+            ui.hintText.classList.add('hidden');
+            ui.hintBtn.classList.remove('hidden');
+
+            setTimeout(() => {
+                // Show English Description
+                ui.targetText.innerText = state.activeTarget.desc;
+                ui.targetText.style.opacity = 1;
+            }, 200);
+        }
+
+        function createMeteor() {
+            const meteor = document.createElement('div');
+            meteor.className = 'meteor';
+            
+            const isCorrect = Math.random() < 0.35; 
+            let wordObj;
+            
+            if (isCorrect) {
+                wordObj = state.activeTarget;
+                meteor.dataset.isCorrect = "true";
+            } else {
+                const pool = wordData[state.level];
+                do {
+                    wordObj = pool[Math.floor(Math.random() * pool.length)];
+                } while (wordObj.en === state.activeTarget.en);
+                meteor.dataset.isCorrect = "false";
+            }
+
+            meteor.innerText = wordObj.en;
+            meteor.dataset.wordZh = wordObj.zh; // Store Chinese meaning for TTS
+            
+            const safeWidth = window.innerWidth - 100;
+            const maxLeft = Math.max(0, safeWidth - 20);
+            meteor.style.left = (10 + Math.random() * maxLeft) + 'px';
+            meteor.style.top = '-100px';
+
+            const handleInput = (e) => {
+                if (e.cancelable) e.preventDefault();
+                handleInteraction(meteor);
+            };
+
+            meteor.addEventListener('pointerdown', handleInput);
+
+            ui.gameArea.appendChild(meteor);
+            state.activeMeteors.push(meteor);
+        }
+
+        function showFloatingScore(x, y) {
+            const el = document.createElement('div');
+            el.className = 'floating-score';
+            el.innerText = '+10';
+            el.style.left = x + 'px';
+            el.style.top = y + 'px';
+            document.body.appendChild(el);
+            setTimeout(() => el.remove(), 800);
+        }
+
+        function createExplosion(x, y) {
+            for (let i = 0; i < 10; i++) {
+                const particle = document.createElement('div');
+                particle.className = 'particle';
+                particle.style.left = x + 'px';
+                particle.style.top = y + 'px';
+                
+                const angle = (Math.PI * 2 * i) / 10;
+                const dist = 40 + Math.random() * 40;
+                particle.style.setProperty('--tx', Math.cos(angle) * dist + 'px');
+                particle.style.setProperty('--ty', Math.sin(angle) * dist + 'px');
+                
+                particle.style.background = ['#ffd700', '#ffffff'][Math.floor(Math.random()*2)];
+                
+                ui.gameArea.appendChild(particle);
+                setTimeout(() => particle.remove(), 600);
+            }
+        }
+
+        function handleInteraction(meteor) {
+            if (state.isGameOver) return;
+            
+            // 1. Visual Feedback
+            const rect = meteor.getBoundingClientRect();
+            const centerX = rect.left + rect.width/2;
+            const centerY = rect.top + rect.height/2;
+            const isCorrect = meteor.dataset.isCorrect === "true";
+
+            if (isCorrect) {
+                createExplosion(centerX, centerY);
+                showFloatingScore(centerX, centerY);
+                
+                state.score += 10;
+                ui.score.innerText = state.score;
+                
+                meteor.style.transform = "scale(1.5)";
+                meteor.style.opacity = "0";
+                
+                state.activeMeteors = state.activeMeteors.filter(m => m !== meteor);
+                setTimeout(() => { if(meteor.parentNode) meteor.remove(); }, 100);
+
+                setNewTarget();
+            } else {
+                meteor.classList.add('wrong');
+                state.lives--;
+                ui.lives.innerText = state.lives;
+                if(state.score > 0) state.score -= 5;
+                ui.score.innerText = state.score;
+
+                if (state.lives <= 0) {
+                    endGame();
+                }
+            }
+
+            // 2. Audio Feedback (Speak Chinese Meaning)
+            try {
+                // Read the Chinese meaning using zh-TW
+                speak(meteor.dataset.wordZh, 'zh-TW');
+            } catch(e) { console.log("Speak error", e); }
+
+            try {
+                if (isCorrect) playSound('correct');
+                else playSound('wrong');
+            } catch(e) { console.log("Sound error", e); }
+        }
+
+        function endGame() {
+            state.isGameOver = true;
+            ui.finalScore.innerText = state.score;
+            
+            if(state.score > 150) ui.feedback.innerText = "太神了！你是單字大師！";
+            else if(state.score > 80) ui.feedback.innerText = "很棒喔！繼續加油！";
+            else ui.feedback.innerText = "再試一次，你可以的！";
+
+            ui.game.classList.add('hidden');
+            ui.over.classList.remove('hidden');
+        }
+
+        function gameLoop(timestamp) {
+            if (state.isGameOver) return;
+
+            if (timestamp - state.lastSpawnTime > state.spawnRate) {
+                createMeteor();
+                state.lastSpawnTime = timestamp;
+                if (state.spawnRate > 1000) state.spawnRate -= 15;
+            }
+
+            for (let i = state.activeMeteors.length - 1; i >= 0; i--) {
+                const meteor = state.activeMeteors[i];
+                let currentTop = parseFloat(meteor.style.top);
+                
+                if (currentTop > window.innerHeight) {
+                    meteor.remove();
+                    state.activeMeteors.splice(i, 1);
+                } else {
+                    meteor.style.top = (currentTop + state.fallSpeed) + 'px';
+                }
+            }
+
+            state.animationId = requestAnimationFrame(gameLoop);
+        }
+    </script>
+</body>
+</html>
